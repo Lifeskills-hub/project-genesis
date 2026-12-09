@@ -1,0 +1,50 @@
+import { expect, test } from '@playwright/test'
+
+test('a Keeper can build, discover, contribute, and return to a completed expedition', async ({ page, context }) => {
+  const errors: string[] = []
+  page.on('pageerror', error => errors.push(error.message))
+  await page.goto('/')
+  await page.getByRole('textbox', { name: 'Keeper name' }).fill('Fern')
+  await page.getByRole('button', { name: 'Establish refuge' }).click()
+  await expect(page.getByRole('heading', { name: 'Your Colony' })).toBeVisible()
+  await page.getByRole('button', { name: /Research Nook/ }).click()
+  await expect(page.getByRole('heading', { name: 'Research Nook' })).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Research Nook' })).toBeVisible()
+  const viewport = await page.evaluate(() => ({
+    width: document.documentElement.scrollWidth,
+    overflow: Array.from(document.querySelectorAll('body *'))
+      .filter(el => el.getBoundingClientRect().right > 320.5 && !el.closest('.scene'))
+      .map(el => el.className)
+  }))
+  expect(viewport.width, JSON.stringify(viewport.overflow)).toBe(320)
+  await context.clearPermissions()
+  await page.evaluate(() => {
+    Object.defineProperty(navigator.geolocation, 'getCurrentPosition', {
+      configurable: true,
+      value: (_success: unknown, fail: (error: object) => void) => fail({ code: 1 })
+    })
+  })
+  await page.getByRole('button', { name: 'World', exact: true }).click()
+  await page.getByRole('button', { name: 'Use my location' }).click()
+  await expect(page.getByRole('status')).toContainText('Location permission was denied')
+  await page.getByRole('button', { name: 'Record discovery' }).click()
+  await expect(page.getByRole('button', { name: 'Recorded', exact: true })).toBeDisabled()
+  await page.getByRole('button', { name: 'Multiplayer', exact: true }).click()
+  await page.getByRole('button', { name: 'Contribute an expedition' }).click()
+  await expect(page.getByLabel('Contribute expedition')).toBeChecked()
+  await page.getByRole('button', { name: 'Dispatch', exact: true }).first().click()
+  await expect(page.getByText('First Signal is underway')).toBeVisible()
+  await page.reload()
+  await page.getByRole('button', { name: 'World', exact: true }).click()
+  await expect(page.getByText('First Signal is underway')).toBeVisible()
+  await expect(page.getByText('First Signal is underway')).toBeHidden({ timeout: 70_000 })
+  await page.getByRole('button', { name: 'Echoforms', exact: true }).click()
+  await page.getByRole('button', { name: 'Wind', exact: true }).click()
+  await expect(page.getByText('Wind focus', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: /Journal/ }).click()
+  await expect(page.getByRole('heading', { name: 'First Signal complete' })).toHaveCount(1)
+  await page.getByRole('button', { name: 'Multiplayer', exact: true }).click()
+  await expect(page.getByText('Your readings · 1')).toBeVisible()
+  expect(errors).toEqual([])
+})

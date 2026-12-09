@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.genesis/
+.env.local
+.firebase/
+*-debug.log
+test-results/
+playwright-report/
+functions/.env*
+!functions/.env.example

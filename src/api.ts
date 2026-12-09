@@ -1,0 +1,38 @@
+import { initializeApp } from 'firebase/app'
+import { connectAuthEmulator, createUserWithEmailAndPassword, EmailAuthProvider, getAuth, linkWithCredential, signInAnonymously, signInWithEmailAndPassword } from 'firebase/auth'
+import { connectFunctionsEmulator, getFunctions, httpsCallable } from 'firebase/functions'
+
+const env = import.meta.env
+const projectId = env.VITE_FIREBASE_PROJECT_ID
+const emulator = env.VITE_FIREBASE_EMULATOR_HOST
+const app = projectId ? initializeApp({
+  projectId, apiKey: env.VITE_FIREBASE_API_KEY || 'demo-key', authDomain: env.VITE_FIREBASE_AUTH_DOMAIN
+}) : null
+const auth = app && getAuth(app)
+const functions = app && getFunctions(app, 'asia-southeast1')
+if (auth && functions && emulator) {
+  connectAuthEmulator(auth, 'http://' + emulator + ':9099', { disableWarnings: true })
+  connectFunctionsEmulator(functions, emulator, 5001)
+}
+export const mode = auth ? (emulator ? 'Firebase emulator' : 'Cloud save') : 'Local playtest'
+
+export async function account(email: string, password: string, intent: string) {
+  if (!auth) throw new Error('Cross-device sign-in is available with Firebase configured.')
+  if (intent === 'signin') await signInWithEmailAndPassword(auth, email, password)
+  else if (auth.currentUser?.isAnonymous) await linkWithCredential(auth.currentUser, EmailAuthProvider.credential(email, password))
+  else if (!auth.currentUser) await createUserWithEmailAndPassword(auth, email, password)
+  else throw new Error('This refuge already has a linked account.')
+}
+
+export async function request(action = 'read', args: object = {}, operationId = globalThis.crypto.randomUUID?.()) {
+  const data = { action, args, operationId: operationId ?? ([...crypto.getRandomValues(new Uint32Array(4))].map(x => x.toString(16).padStart(8, '0')).join('') + '----') }
+  if (auth && functions) {
+    await auth.authStateReady()
+    if (!auth.currentUser) await signInAnonymously(auth)
+    return (await httpsCallable(functions, 'game')(data)).data
+  }
+  const res = await fetch('/api/game', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+  const result = await res.json()
+  if (!res.ok) throw new Error(result.error || 'The refuge server is unavailable.')
+  return result
+}
