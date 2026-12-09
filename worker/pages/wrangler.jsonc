@@ -1,0 +1,8 @@
+{
+  "name": "genesis-cloud-save",
+  "compatibility_date": "2026-12-09",
+  "pages_build_output_dir": "./public",
+  "services": [
+    { "binding": "GENESIS_API", "service": "project-genesis-api" }
+  ]
+}

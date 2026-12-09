@@ -38,6 +38,8 @@ For a browser-save public solo preview, run the Pages workflow with the **solo**
 
 The Worker verifies Firebase ID tokens and uses Firestore update-time preconditions for atomic writes. It settles resources lazily, commits completed missions once, and skips database writes on routine reads. Browser-only solo saves live separately and aren't imported automatically. Keep the solo edition live until the Worker has passed a cloud sign-in and cross-device save smoke test.
 
+If the `workers.dev` hostname is unavailable to players, the optional `worker/pages/` deployment forwards `/game` through a Cloudflare service binding. It uses the existing Worker and its secret. Set `VITE_GAME_API_URL` to the Pages project URL after verifying it.
+
 ### Firebase Cloud Functions edition
 
 1. Create a Firebase web app in a Blaze-plan project. Enable Anonymous and Email/Password under Authentication. Add the GitHub Pages origin's hostname to Firebase Authentication's authorized domains.
