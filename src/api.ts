@@ -1,9 +1,11 @@
 import { initializeApp } from 'firebase/app'
 import { connectAuthEmulator, createUserWithEmailAndPassword, EmailAuthProvider, getAuth, linkWithCredential, signInAnonymously, signInWithEmailAndPassword } from 'firebase/auth'
 import { connectFunctionsEmulator, getFunctions, httpsCallable } from 'firebase/functions'
+import { apply, DEMO_SIGNAL, newPlayer, view } from '../functions/domain.mjs'
 
 const env = import.meta.env
-const projectId = env.VITE_FIREBASE_PROJECT_ID
+export const solo = env.VITE_GENESIS_MODE === 'solo'
+const projectId = solo ? undefined : env.VITE_FIREBASE_PROJECT_ID
 const emulator = env.VITE_FIREBASE_EMULATOR_HOST
 const app = projectId ? initializeApp({
   projectId, apiKey: env.VITE_FIREBASE_API_KEY || 'demo-key', authDomain: env.VITE_FIREBASE_AUTH_DOMAIN
@@ -14,7 +16,7 @@ if (auth && functions && emulator) {
   connectAuthEmulator(auth, 'http://' + emulator + ':9099', { disableWarnings: true })
   connectFunctionsEmulator(functions, emulator, 5001)
 }
-export const mode = auth ? (emulator ? 'Firebase emulator' : 'Cloud save') : 'Local playtest'
+export const mode = solo ? 'Solo preview' : auth ? (emulator ? 'Firebase emulator' : 'Cloud save') : 'Local playtest'
 
 export async function account(email: string, password: string, intent: string) {
   if (!auth) throw new Error('Cross-device sign-in is available with Firebase configured.')
@@ -25,6 +27,18 @@ export async function account(email: string, password: string, intent: string) {
 }
 
 export async function request(action = 'read', args: object = {}, operationId = globalThis.crypto.randomUUID?.()) {
+  if (solo) {
+    const key = 'project-genesis.solo.v1'
+    const now = Date.now()
+    const saved = localStorage.getItem(key)
+    const player = saved ? JSON.parse(saved) : newPlayer(now)
+    const event = { total: 0 }
+    const signals = { demo: DEMO_SIGNAL }
+    const collection = apply(player, event, action, { ...args, contribute: false }, now,
+      crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296, signals)
+    localStorage.setItem(key, JSON.stringify(player))
+    return { ...view(player, event, now, signals), collection }
+  }
   const data = { action, args, operationId: operationId ?? ([...crypto.getRandomValues(new Uint32Array(4))].map(x => x.toString(16).padStart(8, '0')).join('') + '----') }
   if (auth && functions) {
     await auth.authStateReady()

@@ -27,10 +27,12 @@ Firestore rules deny direct client reads and writes. The callable function authe
 
 ## Host the Alpha
 
+For a browser-save public solo preview, run the Pages workflow with the **solo** edition. This build uses no Firebase backend and includes the demo map signal. Cross-device saves, real GPS rewards, and shared objectives are available through the cloud edition once its backend is deployed.
+
 1. Create a Firebase web app in a Blaze-plan project. Enable Anonymous and Email/Password under Authentication. Add the GitHub Pages origin's hostname to Firebase Authentication's authorized domains.
 2. Create the Firestore database. From the repository root, install both sets of dependencies and deploy `firebase deploy --only functions,firestore:rules,firestore:indexes --project YOUR_PROJECT_ID`.
 3. Set `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_API_KEY`, and `VITE_FIREBASE_AUTH_DOMAIN` from the web app config before running `npm run build`. Leave `VITE_FIREBASE_EMULATOR_HOST` empty. Vite uses a relative base so the same build works under `/<repository>/`.
-4. In the GitHub repository set **Settings → Pages → Source** to **GitHub Actions**. Add Vite's public Firebase values under **Settings → Secrets and variables → Actions → Variables**. Then choose **Actions → Deploy Genesis to GitHub Pages → Run workflow**. The included workflow builds and uploads `dist/`.
+4. In the GitHub repository set **Settings → Pages → Source** to **GitHub Actions**. Add Vite's public Firebase values under **Settings → Secrets and variables → Actions → Variables**. Then choose **Actions → Deploy Genesis to GitHub Pages → Run workflow** and select **cloud**. The included workflow builds and uploads `dist/`.
 5. Verify the deployed HTTPS URL and run the mobile checks below. Firebase web config belongs in the client build. Keep Admin credentials outside the repository.
 
 ## Android field test at ITE College West

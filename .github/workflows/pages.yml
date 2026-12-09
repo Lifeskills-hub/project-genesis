@@ -2,6 +2,14 @@ name: Deploy Genesis to GitHub Pages
 
 on:
   workflow_dispatch:
+    inputs:
+      edition:
+        description: Game edition
+        type: choice
+        options:
+          - solo
+          - cloud
+        default: solo
 
 permissions:
   contents: read
@@ -23,15 +31,18 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
-      - name: Build Firebase-connected client
+      - name: Build game client
         env:
+          VITE_GENESIS_MODE: ${{ inputs.edition }}
           VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
           VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
           VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
         run: |
-          test -n "$VITE_FIREBASE_PROJECT_ID"
-          test -n "$VITE_FIREBASE_API_KEY"
-          test -n "$VITE_FIREBASE_AUTH_DOMAIN"
+          if [ "$VITE_GENESIS_MODE" = cloud ]; then
+            test -n "$VITE_FIREBASE_PROJECT_ID"
+            test -n "$VITE_FIREBASE_API_KEY"
+            test -n "$VITE_FIREBASE_AUTH_DOMAIN"
+          fi
           npm run build
       - uses: actions/upload-pages-artifact@v3
         with:

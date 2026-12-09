@@ -2,7 +2,7 @@ import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import './style.css'
 import './game-shell.css'
-import { account, mode, request } from './api'
+import { account, mode, request, solo } from './api'
 import { BUILDINGS, EVENT_TARGET, FOCUS, MISSIONS, STARTERS, distance, mutationPercent } from '../functions/domain.mjs'
 
 type Tab = 'Colony' | 'World' | 'Echoforms' | 'Multiplayer' | 'Journal'
@@ -97,7 +97,7 @@ function world() {
     ${p.mission ? `<p><strong>${MISSIONS[p.mission.type].name}</strong> is underway · <span data-deadline="${p.mission.endsAt}">${mins(p.mission.endsAt - now())}</span></p>` : `<div class="mission-list">${Object.entries(MISSIONS).filter(([key]) => key !== 'tutorial' || !p.tutorialDone).map(([key, m]) => {
       const chance = Math.round(100 * Math.min(.95, Math.max(.1, .45 + .015 * (p.creature.stats[m.stat] - 10) - m.difficulty)))
       return `<div class="mission"><div><strong>${m.name}</strong><small>${m.minutes} min · ${m.energy} energy · ${key === 'tutorial' ? 100 : chance}% success</small></div>${btn('dispatch', 'Dispatch', key, key === 'tutorial' ? 'primary' : '', p.creature.energy < m.energy)}</div>`
-    }).join('')}</div><label class="check"><input type="checkbox" id="contribute" ${contribute ? 'checked' : ''}> Contribute expedition to The Verdant Pulse</label>`}</section>`)
+    }).join('')}</div>${solo ? '' : `<label class="check"><input type="checkbox" id="contribute" ${contribute ? 'checked' : ''}> Contribute expedition to The Verdant Pulse</label>`}`}</section>`)
 }
 
 function creatures() {
@@ -109,6 +109,7 @@ function creatures() {
 }
 
 function multiplayer() {
+  if (solo) return page('Multiplayer', 'SOLO PREVIEW', 'Shared regional events are unavailable in this edition.', '<section class="card event"><h2>The Verdant Pulse</h2><p>Your colony, discoveries, and expeditions are saved in this browser. Shared objectives and cross-device saves require the hosted game backend.</p></section>')
   const e = state.event
   const p = player()
   return page('Multiplayer', 'REGIONAL CO-OP', 'Keepers across Singapore can answer the same call.', `<section class="card event"><div class="pulse">✧</div><div class="eyebrow">REGIONAL ANOMALY</div><h2>The Verdant Pulse</h2><p>Send Echoforms on expeditions to gather readings. Every marked expedition adds one reading to the shared objective.</p><progress value="${e.total}" max="${EVENT_TARGET}"></progress><div class="production-row"><strong>${e.total} / ${e.target} readings</strong><span>Your readings · ${p.eventContributions}</span></div><div class="choices">${btn('join', 'Contribute an expedition →', '', 'primary', e.total >= e.target)}${btn('eventReward', p.eventReward ? 'Reward claimed' : 'Claim 2 Crystal', '', '', e.total < e.target || !p.eventContributions || p.eventReward)}</div></section>`)
@@ -123,6 +124,7 @@ function journal() {
 }
 
 function dialogs() {
+  if (modal === 'account' && solo) return `<div class="backdrop"><section class="card dialog" role="dialog" aria-modal="true" aria-labelledby="account-title"><div class="card-heading"><h2 id="account-title">Solo preview</h2>${btn('close', 'Close')}</div><p>Your refuge is saved in this browser. Clearing site data will erase this save.</p></section></div>`
   if (modal === 'account') return `<div class="backdrop"><section class="card dialog" role="dialog" aria-modal="true" aria-labelledby="account-title"><div class="card-heading"><h2 id="account-title">Keeper account</h2>${btn('close', 'Close')}</div><p>${mode === 'Local playtest' ? 'This local refuge is saved in this browser. Configure Firebase to enable cross-device sign-in.' : 'Link an email to keep this refuge across devices, or open a refuge you already linked.'}</p>${mode === 'Local playtest' ? '' : '<form id="account-form"><label>Email<input name="email" type="email" required autocomplete="email"></label><label>Password<input name="password" type="password" minlength="6" required autocomplete="current-password"></label><div class="choices"><button class="button primary" name="intent" value="link">Link this refuge</button><button class="button" name="intent" value="signin">Sign in</button></div></form>'}</section></div>`
   if (!state || state.player.creature) return ''
   return `<div class="backdrop"><section class="card dialog onboarding" role="dialog" aria-modal="true" aria-labelledby="intro-title"><div class="eyebrow"><span></span> PROLOGUE · FIRST SIGNAL</div><h2 id="intro-title">The Pulse has awakened.</h2><p>Small lifeforms are stirring beneath familiar places. Name your Keeper and welcome the first Echoform to your refuge.</p><form id="start-form"><label>Keeper name<input name="keeper" required maxlength="24" autocomplete="nickname" placeholder="Enter your name"></label><fieldset><legend>Choose your Echoform</legend><div class="starter-options">${Object.keys(STARTERS).map((s, i) => `<label class="starter"><input type="radio" name="starter" value="${s}" ${s === starter ? 'checked' : ''}><span><i>${['♧', '✦', '◆'][i]}</i><strong>${s}</strong><small>${['Forager', 'Scout', 'Defender'][i]}</small></span></label>`).join('')}</div></fieldset><button class="button primary wide" type="submit">Establish refuge →</button><small class="permission-note">Play without GPS. Location is optional and requested only on the World tab.</small></form></section></div>`
@@ -190,7 +192,7 @@ function notify(copy: string) {
 
 async function run(action = 'read', args: object = {}) {
   if (busy) return
-  if (action !== 'read' && disconnected) { notify('Reconnect before making changes.'); return }
+  if (action !== 'read' && disconnected && !solo) { notify('Reconnect before making changes.'); return }
   busy = true
   const same = pending?.action === action && JSON.stringify(pending.args) === JSON.stringify(args)
   if (action !== 'read' && !same) pending = { action, args, id: globalThis.crypto.randomUUID?.() }
