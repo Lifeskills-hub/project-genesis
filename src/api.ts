@@ -5,6 +5,8 @@ import { apply, DEMO_SIGNAL, newPlayer, view } from '../functions/domain.mjs'
 
 const env = import.meta.env
 export const solo = env.VITE_GENESIS_MODE === 'solo'
+const workerURL = env.VITE_GENESIS_MODE === 'worker' ? env.VITE_GAME_API_URL : undefined
+export const cloudWorker = Boolean(workerURL)
 const projectId = solo ? undefined : env.VITE_FIREBASE_PROJECT_ID
 const emulator = env.VITE_FIREBASE_EMULATOR_HOST
 const app = projectId ? initializeApp({
@@ -43,6 +45,16 @@ export async function request(action = 'read', args: object = {}, operationId = 
   if (auth && functions) {
     await auth.authStateReady()
     if (!auth.currentUser) await signInAnonymously(auth)
+    if (workerURL) {
+      const response = await fetch(new URL('/game', workerURL), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await auth.currentUser!.getIdToken() },
+        body: JSON.stringify(data)
+      })
+      const result = await response.json()
+      if (!response.ok) throw new Error(result.error || 'Cloud saves are temporarily unavailable.')
+      return result
+    }
     return (await httpsCallable(functions, 'game')(data)).data
   }
   const res = await fetch('/api/game', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })

@@ -29,6 +29,17 @@ Firestore rules deny direct client reads and writes. The callable function authe
 
 For a browser-save public solo preview, run the Pages workflow with the **solo** edition. This build uses no Firebase backend and includes the demo map signal. Cross-device saves, real GPS rewards, and shared objectives are available through the cloud edition once its backend is deployed.
 
+### Firebase Spark + Cloudflare Worker
+
+1. Create the default Firestore database in the Genesis Firebase project, apply the repository's Firestore rules and indexes, and enable Anonymous and Email/Password Authentication.
+2. Create a dedicated Firebase-project service account with Firestore data access (`roles/datastore.user`). Put its JSON credential in the Worker secret `FIRESTORE_SERVICE_ACCOUNT`. Use a private secret upload, and keep the credential outside Git and the browser.
+3. Deploy `worker/wrangler.jsonc` to Cloudflare Workers Free. Use the Firebase project ID and public site origin specified in that configuration. Leave field coordinates unset until the test pin has been selected.
+4. Add the Worker HTTPS URL as the `VITE_GAME_API_URL` GitHub Actions variable. Keep the existing Firebase web variables and run the Pages workflow with **worker**.
+
+The Worker verifies Firebase ID tokens and uses Firestore update-time preconditions for atomic writes. It settles resources lazily, commits completed missions once, and skips database writes on routine reads. Browser-only solo saves live separately and aren't imported automatically. Keep the solo edition live until the Worker has passed a cloud sign-in and cross-device save smoke test.
+
+### Firebase Cloud Functions edition
+
 1. Create a Firebase web app in a Blaze-plan project. Enable Anonymous and Email/Password under Authentication. Add the GitHub Pages origin's hostname to Firebase Authentication's authorized domains.
 2. Create the Firestore database. From the repository root, install both sets of dependencies and deploy `firebase deploy --only functions,firestore:rules,firestore:indexes --project YOUR_PROJECT_ID`.
 3. Set `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_API_KEY`, and `VITE_FIREBASE_AUTH_DOMAIN` from the web app config before running `npm run build`. Leave `VITE_FIREBASE_EMULATOR_HOST` empty. Vite uses a relative base so the same build works under `/<repository>/`.

@@ -1,0 +1,11 @@
+{
+  "name": "project-genesis-api",
+  "main": "index.mjs",
+  "compatibility_date": "2026-12-09",
+  "workers_dev": true,
+  "preview_urls": false,
+  "vars": {
+    "FIREBASE_PROJECT_ID": "project-genesis-b659b",
+    "APP_ORIGIN": "https://lifeskills-hub.github.io"
+  }
+}

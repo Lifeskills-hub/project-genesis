@@ -2,7 +2,7 @@ import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import './style.css'
 import './game-shell.css'
-import { account, mode, request, solo } from './api'
+import { account, cloudWorker, mode, request, solo } from './api'
 import { BUILDINGS, EVENT_TARGET, FOCUS, MISSIONS, STARTERS, distance, mutationPercent } from '../functions/domain.mjs'
 
 type Tab = 'Colony' | 'World' | 'Echoforms' | 'Multiplayer' | 'Journal'
@@ -342,7 +342,7 @@ setInterval(() => {
 }, 1000)
 setInterval(() => {
   if (state?.player.creature && !modal && !document.hidden && navigator.onLine) void run()
-}, 30_000)
+}, cloudWorker ? 120_000 : 30_000)
 render()
 void run()
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {

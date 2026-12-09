@@ -8,3 +8,6 @@ test-results/
 playwright-report/
 functions/.env*
 !functions/.env.example
+worker/.dev.vars*
+.wrangler/
+*service-account*.json

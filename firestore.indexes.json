@@ -1,1 +1,7 @@
-{ "indexes": [], "fieldOverrides": [] }
+{
+  "indexes": [],
+  "fieldOverrides": [
+    { "collectionGroup": "genesisPlayers", "fieldPath": "state", "indexes": [] },
+    { "collectionGroup": "genesisEvents", "fieldPath": "state", "indexes": [] }
+  ]
+}

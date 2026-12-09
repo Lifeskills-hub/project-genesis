@@ -8,6 +8,7 @@ on:
         type: choice
         options:
           - solo
+          - worker
           - cloud
         default: solo
 
@@ -34,14 +35,18 @@ jobs:
       - name: Build game client
         env:
           VITE_GENESIS_MODE: ${{ inputs.edition }}
+          VITE_GAME_API_URL: ${{ vars.VITE_GAME_API_URL }}
           VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
           VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
           VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
         run: |
-          if [ "$VITE_GENESIS_MODE" = cloud ]; then
+          if [ "$VITE_GENESIS_MODE" != solo ]; then
             test -n "$VITE_FIREBASE_PROJECT_ID"
             test -n "$VITE_FIREBASE_API_KEY"
             test -n "$VITE_FIREBASE_AUTH_DOMAIN"
+          fi
+          if [ "$VITE_GENESIS_MODE" = worker ]; then
+            test -n "$VITE_GAME_API_URL"
           fi
           npm run build
       - uses: actions/upload-pages-artifact@v3

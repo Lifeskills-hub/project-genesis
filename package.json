@@ -9,9 +9,12 @@
     "emulators": "firebase emulators:start --project demo-project-genesis",
     "test:browser": "playwright test"
   },
-  "overrides": { "@grpc/grpc-js": "^1.13.6" },
+  "overrides": {
+    "@grpc/grpc-js": "^1.13.6"
+  },
   "dependencies": {
     "firebase": "^11.10.0",
+    "jose": "^6.3.1",
     "leaflet": "^1.9.4"
   },
   "devDependencies": {
