@@ -47,6 +47,33 @@ body {
 }
 .resources i { margin-right: 3px; text-shadow: 0 0 12px currentColor; }
 .button.account { border-color: #527052; background: #233c31; }
+.button.account:has(.google-avatar) { display: inline-flex; align-items: center; gap: 6px; }
+.button.account .keeper-name { max-width: 8rem; overflow: hidden; text-overflow: ellipsis; }
+.google-avatar {
+  width: 25px;
+  height: 25px;
+  flex: 0 0 auto;
+  object-fit: cover;
+  border: 1px solid #92af83;
+  border-radius: 50%;
+}
+.google-avatar.avatar-initial { display: inline-grid; place-items: center; background: #3b5540; color: var(--ink); }
+.google-profile {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 10px 0;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: #142a22;
+}
+.google-profile .google-avatar { width: 42px; height: 42px; }
+.google-profile small, .google-profile strong, .google-profile span { display: block; overflow-wrap: anywhere; }
+.google-profile small, .google-profile span { color: var(--muted); font-size: .79rem; }
+.google-profile .avatar-initial { display: inline-grid; color: var(--ink); font-size: 1.1rem; }
+.button.google-button { background: #f5f7f3; border-color: #d8e0d4; color: #20352c; }
+.google-letter { margin-inline-end: 5px; color: #2164b8; font-size: 1.05em; }
 
 .shell { display: block; max-width: 1550px; min-height: calc(100dvh - 64px); }
 main { padding: 17px 22px 112px; }
@@ -204,6 +231,7 @@ nav b { position: absolute; top: 3px; right: 6px; }
 }
 @media (max-width: 760px) {
   .top-inner { height: 56px; padding-inline: 9px; gap: 7px; }
+  .button.account .avatar-initial { display: inline-grid; }
   main { padding: 9px 8px 119px; }
   .heading { min-height: 47px; margin-bottom: 8px; padding-inline: 4px; }
   .heading .eyebrow { font-size: .58rem; }

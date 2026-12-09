@@ -1,5 +1,5 @@
 import { initializeApp } from 'firebase/app'
-import { connectAuthEmulator, createUserWithEmailAndPassword, EmailAuthProvider, getAuth, linkWithCredential, signInAnonymously, signInWithEmailAndPassword } from 'firebase/auth'
+import { connectAuthEmulator, createUserWithEmailAndPassword, EmailAuthProvider, getAuth, GoogleAuthProvider, linkWithCredential, linkWithPopup, signInAnonymously, signInWithEmailAndPassword, signInWithPopup } from 'firebase/auth'
 import { connectFunctionsEmulator, getFunctions, httpsCallable } from 'firebase/functions'
 import { apply, DEMO_SIGNAL, newPlayer, view } from '../functions/domain.mjs'
 
@@ -19,6 +19,29 @@ if (auth && functions && emulator) {
   connectFunctionsEmulator(functions, emulator, 5001)
 }
 export const mode = solo ? 'Solo preview' : auth ? (emulator ? 'Firebase emulator' : 'Cloud save') : 'Local playtest'
+export const googleEnabled = Boolean(auth)
+
+export function googleProfile() {
+  const profile = auth?.currentUser?.providerData.find(provider => provider.providerId === GoogleAuthProvider.PROVIDER_ID)
+  if (!profile) return null
+  let photo = ''
+  if (profile.photoURL) {
+    try {
+      const url = new URL(profile.photoURL)
+      if (url.protocol === 'https:' && /(^|\.)googleusercontent\.com$/.test(url.hostname)) photo = url.href
+    } catch { /* A profile can be displayed without a photo. */ }
+  }
+  return { name: profile.displayName || 'Google Keeper', email: profile.email || '', photo }
+}
+
+export async function continueWithGoogle(link: boolean) {
+  if (!auth) throw new Error('Google sign-in is available in the cloud edition.')
+  const provider = new GoogleAuthProvider()
+  provider.setCustomParameters({ prompt: 'select_account' })
+  const previous = auth.currentUser
+  const result = link && previous ? await linkWithPopup(previous, provider) : await signInWithPopup(auth, provider)
+  return previous?.uid !== result.user.uid
+}
 
 export async function account(email: string, password: string, intent: string) {
   if (!auth) throw new Error('Cross-device sign-in is available with Firebase configured.')

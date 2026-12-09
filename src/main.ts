@@ -2,7 +2,7 @@ import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import './style.css'
 import './game-shell.css'
-import { account, cloudWorker, mode, request, solo } from './api'
+import { account, cloudWorker, continueWithGoogle, googleEnabled, googleProfile, mode, request, solo } from './api'
 import { BUILDINGS, EVENT_TARGET, FOCUS, MISSIONS, STARTERS, distance, mutationPercent } from '../functions/domain.mjs'
 
 type Tab = 'Colony' | 'World' | 'Echoforms' | 'Multiplayer' | 'Journal'
@@ -27,6 +27,7 @@ let position: { lat: number; lng: number; accuracy: number; capturedAt: number }
 let chosenSignal = 'demo'
 let contribute = false
 let modal = ''
+let googlePending = false
 let serverOffset = 0
 let pending: { action: string; args: object; id: string | undefined } | undefined
 const player = () => state.player
@@ -123,11 +124,36 @@ function journal() {
   <div class="journal-list">${entries.map((entry: any) => `<article class="card entry"><span class="eyebrow">${escape(entry.kind)}${entry.read ? '' : ' · NEW'}</span><h2>${escape(entry.title)}</h2><p>${escape(entry.detail)}</p><time datetime="${new Date(entry.at).toISOString()}">${new Date(entry.at).toLocaleString()}</time></article>`).join('')}</div>`)
 }
 
+function googleAvatar(profile: NonNullable<ReturnType<typeof googleProfile>>) {
+  return profile.photo
+    ? `<img class="google-avatar" src="${escape(profile.photo)}" alt="" referrerpolicy="no-referrer">`
+    : `<span class="google-avatar avatar-initial" aria-hidden="true">${escape(Array.from(profile.name)[0] || 'G')}</span>`
+}
+
+function googleControl(intent: 'signin' | 'link') {
+  if (!googleEnabled || googleProfile()) return ''
+  return btn('google', '<span class="google-letter" aria-hidden="true">G</span> Continue with Google', intent, 'google-button wide', googlePending)
+}
+
+function googleIdentity(profile: NonNullable<ReturnType<typeof googleProfile>>) {
+  return `<div class="google-profile">${googleAvatar(profile)}<div><small>Signed in with Google</small><strong>${escape(profile.name)}</strong>${profile.email ? `<span>${escape(profile.email)}</span>` : ''}</div></div>`
+}
+
 function dialogs() {
   if (modal === 'account' && solo) return `<div class="backdrop"><section class="card dialog" role="dialog" aria-modal="true" aria-labelledby="account-title"><div class="card-heading"><h2 id="account-title">Solo preview</h2>${btn('close', 'Close')}</div><p>Your refuge is saved in this browser. Clearing site data will erase this save.</p></section></div>`
-  if (modal === 'account') return `<div class="backdrop"><section class="card dialog" role="dialog" aria-modal="true" aria-labelledby="account-title"><div class="card-heading"><h2 id="account-title">Keeper account</h2>${btn('close', 'Close')}</div><p>${mode === 'Local playtest' ? 'This local refuge is saved in this browser. Configure Firebase to enable cross-device sign-in.' : 'Link an email to keep this refuge across devices, or open a refuge you already linked.'}</p>${mode === 'Local playtest' ? '' : '<form id="account-form"><label>Email<input name="email" type="email" required autocomplete="email"></label><label>Password<input name="password" type="password" minlength="6" required autocomplete="current-password"></label><div class="choices"><button class="button primary" name="intent" value="link">Link this refuge</button><button class="button" name="intent" value="signin">Sign in</button></div></form>'}</section></div>`
+  if (modal === 'account') {
+    const profile = googleProfile()
+    return `<div class="backdrop"><section class="card dialog" role="dialog" aria-modal="true" aria-labelledby="account-title"><div class="card-heading"><h2 id="account-title">Keeper account</h2>${btn('close', 'Close')}</div>
+      ${profile ? googleIdentity(profile) + '<p>Your cloud refuge is linked to this Google account.</p>' :
+        `<p>${mode === 'Local playtest' ? 'This local refuge is saved in this browser. Configure Firebase to enable cross-device sign-in.' : 'Link a sign-in method to keep this refuge across devices, or open a refuge you already linked.'}</p>
+          ${googleControl('link')}
+          ${googleEnabled ? btn('google', 'Open an existing Google refuge', 'signin', 'wide', googlePending) : ''}
+          ${mode === 'Local playtest' ? '' : '<form id="account-form"><label>Email<input name="email" type="email" required autocomplete="email"></label><label>Password<input name="password" type="password" minlength="6" required autocomplete="current-password"></label><div class="choices"><button class="button primary" name="intent" value="link">Link this refuge</button><button class="button" name="intent" value="signin">Sign in</button></div></form>'}`}
+    </section></div>`
+  }
   if (!state || state.player.creature) return ''
-  return `<div class="backdrop"><section class="card dialog onboarding" role="dialog" aria-modal="true" aria-labelledby="intro-title"><div class="eyebrow"><span></span> PROLOGUE · FIRST SIGNAL</div><h2 id="intro-title">The Pulse has awakened.</h2><p>Small lifeforms are stirring beneath familiar places. Name your Keeper and welcome the first Echoform to your refuge.</p><form id="start-form"><label>Keeper name<input name="keeper" required maxlength="24" autocomplete="nickname" placeholder="Enter your name"></label><fieldset><legend>Choose your Echoform</legend><div class="starter-options">${Object.keys(STARTERS).map((s, i) => `<label class="starter"><input type="radio" name="starter" value="${s}" ${s === starter ? 'checked' : ''}><span><i>${['♧', '✦', '◆'][i]}</i><strong>${s}</strong><small>${['Forager', 'Scout', 'Defender'][i]}</small></span></label>`).join('')}</div></fieldset><button class="button primary wide" type="submit">Establish refuge →</button><small class="permission-note">Play without GPS. Location is optional and requested only on the World tab.</small></form></section></div>`
+  const profile = googleProfile()
+  return `<div class="backdrop"><section class="card dialog onboarding" role="dialog" aria-modal="true" aria-labelledby="intro-title"><div class="eyebrow"><span></span> PROLOGUE · FIRST SIGNAL</div><h2 id="intro-title">The Pulse has awakened.</h2><p>Small lifeforms are stirring beneath familiar places. Name your Keeper and welcome the first Echoform to your refuge.</p>${profile ? googleIdentity(profile) : googleControl('signin')}<form id="start-form"><label>Keeper name<input name="keeper" required maxlength="24" autocomplete="nickname" placeholder="Enter your name"></label><fieldset><legend>Choose your Echoform</legend><div class="starter-options">${Object.keys(STARTERS).map((s, i) => `<label class="starter"><input type="radio" name="starter" value="${s}" ${s === starter ? 'checked' : ''}><span><i>${['♧', '✦', '◆'][i]}</i><strong>${s}</strong><small>${['Forager', 'Scout', 'Defender'][i]}</small></span></label>`).join('')}</div></fieldset><button class="button primary wide" type="submit">Establish refuge →</button><small class="permission-note">Play without GPS. Location is optional and requested only on the World tab.</small></form></section></div>`
 }
 
 function render() {
@@ -141,7 +167,8 @@ function render() {
   const unread = state?.player.journal.filter((entry: any) => !entry.read).length ?? 0
   if (tab !== 'World' || !state?.player.creature) { map?.remove(); map = undefined }
   const content = !state ? '<section class="card boot"><h2>Opening your refuge</h2><p>' + (disconnected ? 'The server could not be reached.' : 'Connecting to the Pulse…') + '</p>' + (disconnected ? btn('refresh', 'Retry connection') : '') + '</section>' : !state.player.creature || tab === 'Colony' ? colony() : ({ World: world, Echoforms: creatures, Multiplayer: multiplayer, Journal: journal })[tab]()
-  app.innerHTML = `<header class="top"><div class="top-inner"><a class="brand" href="#" aria-label="Project Genesis, Colony" data-action="tab" data-value="Colony"><span class="brand-mark">✧</span><span><span class="brand-prefix">PROJECT </span><b>GENESIS</b></span></a><div class="resources" aria-label="Resources"><span title="Biomass"><i>◆</i> ${state?.player.balances.biomass ?? '–'}</span><span title="Insight"><i>✦</i> ${state?.player.balances.insight ?? '–'}</span><span title="Crystal"><i>◇</i> ${state?.player.balances.crystal ?? '–'}</span></div>${btn('account', '◉ <span>Keeper</span>', '', 'account')}</div></header>
+  const profile = googleProfile()
+  app.innerHTML = `<header class="top"><div class="top-inner"><a class="brand" href="#" aria-label="Project Genesis, Colony" data-action="tab" data-value="Colony"><span class="brand-mark">✧</span><span><span class="brand-prefix">PROJECT </span><b>GENESIS</b></span></a><div class="resources" aria-label="Resources"><span title="Biomass"><i>◆</i> ${state?.player.balances.biomass ?? '–'}</span><span title="Insight"><i>✦</i> ${state?.player.balances.insight ?? '–'}</span><span title="Crystal"><i>◇</i> ${state?.player.balances.crystal ?? '–'}</span></div>${btn('account', profile ? googleAvatar(profile) + '<span class="keeper-name">' + escape(profile.name) + '</span>' : '◉ <span>Keeper</span>', '', 'account')}</div></header>
   <div class="shell"><aside class="navigation"><div class="nav-label">REFUGE</div><nav aria-label="Game screens">${tabs.map(name => `<button type="button" data-action="tab" data-value="${name}" ${name === tab ? 'aria-current="page"' : ''}><i aria-hidden="true">${icons[name]}</i><span>${name}</span>${name === 'Journal' && unread ? '<b>' + unread + '</b>' : ''}</button>`).join('')}</nav><div class="sync"><i class="${disconnected ? 'offline' : ''}"></i><span>${disconnected ? 'Offline' : mode}<small>${busy ? 'Syncing…' : disconnected ? 'Read-only state' : 'Refuge synced'}</small></span></div></aside><main id="main" ${modal || (state && !state.player.creature) ? 'inert' : ''}>${content}</main></div>
   ${dialogs()}<div class="toast ${message ? 'visible' : ''}" role="status">${escape(message)}</div>`
   const keeperInput = app.querySelector<HTMLInputElement>('[name="keeper"]')
@@ -188,6 +215,41 @@ function notify(copy: string) {
     message = ''
     app.querySelector('.toast')?.classList.remove('visible')
   }, 4500)
+}
+
+function clearRefugeSnapshot() {
+  try { sessionStorage.removeItem(cacheKey) } catch { /* A snapshot is optional. */ }
+  state = null
+  position = undefined
+  pending = undefined
+}
+
+async function googleSignIn(intent: string) {
+  if (googlePending || busy) return
+  googlePending = true
+  try {
+    const switched = await continueWithGoogle(intent === 'link')
+    if (switched) {
+      clearRefugeSnapshot()
+      modal = ''
+    }
+    await run()
+    const profile = googleProfile()
+    if (profile) notify('Signed in with Google as ' + profile.name + '.')
+  } catch (error) {
+    const code = (error as { code?: string }).code
+    if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') return
+    if (code === 'auth/credential-already-in-use' || code === 'auth/account-exists-with-different-credential') {
+      notify('That email already belongs to a refuge. Open the existing Google refuge or sign in with its original method.')
+    } else if (code === 'auth/popup-blocked') {
+      notify('Your browser blocked the sign-in window. Allow pop-ups for Project Genesis and try again.')
+    } else {
+      notify('Google sign-in was unavailable. Try again or use email and password.')
+    }
+  } finally {
+    googlePending = false
+    render()
+  }
 }
 
 async function run(action = 'read', args: object = {}) {
@@ -259,6 +321,7 @@ app.addEventListener('click', e => {
   if (action === 'tab') { tab = value as Tab; render(); return }
   if (action === 'tile') { selected = value.split(',').map(Number); render(); return }
   if (action === 'close' || action === 'account') { modal = action === 'account' ? 'account' : ''; render(); return }
+  if (action === 'google') { void googleSignIn(value); return }
   if (action === 'signal') {
     const signal = state?.signals[value]
     if (!signal) return
@@ -315,6 +378,7 @@ app.addEventListener('change', e => {
 
 app.addEventListener('submit', async e => {
   e.preventDefault()
+  if (googlePending) return
   const form = e.target as HTMLFormElement
   const values = new FormData(form)
   if (form.id === 'start-form') await run('start', { name: values.get('keeper'), species: values.get('starter') })
@@ -322,10 +386,7 @@ app.addEventListener('submit', async e => {
     try {
       await account(String(values.get('email')), String(values.get('password')), (e as SubmitEvent).submitter?.getAttribute('value') ?? '')
       if ((e as SubmitEvent).submitter?.getAttribute('value') === 'signin') {
-        try { sessionStorage.removeItem(cacheKey) } catch { /* A snapshot is optional. */ }
-        state = null
-        position = undefined
-        pending = undefined
+        clearRefugeSnapshot()
       }
       modal = ''
       await run()
